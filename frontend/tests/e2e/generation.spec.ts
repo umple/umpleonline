@@ -42,7 +42,8 @@ function addPreferencesInitScript(
 async function setEditorCode(page: Page, code: string) {
   await page.locator('.cm-content').first().click()
   await page.keyboard.press('Control+a')
-  await page.keyboard.type(code, { delay: 0 })
+  // Insert the fixture in one edit to avoid brace completion and intermediate compiles.
+  await page.keyboard.insertText(code)
 }
 
 async function chooseGenerateTarget(page: Page, targetId: string) {
