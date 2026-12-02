@@ -303,6 +303,7 @@ var diagramTypeInfo = map[string]diagramOutputKind{
 	"GvClassDiagram":              outputGV,
 	"GvStateDiagram":              outputGV,
 	"GvFeatureDiagram":            outputGV,
+	"GvUseCaseDiagram":            outputGV,
 	"GvClassTraitDiagram":         outputGV,
 	"StructureDiagram":            outputHTML,
 	"GvEntityRelationshipDiagram": outputGV,
