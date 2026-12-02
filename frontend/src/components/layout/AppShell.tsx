@@ -1,7 +1,14 @@
+/**
+ * The editor page.
+ * Composes the toolbar, sidebar, Umple editor, diagram, and message pane, and starts
+ * compilation, URL loading, collaboration, and teaching-task routes.
+ */
+
 import { useEffect, useRef } from 'react'
 import { StatusFooter } from './StatusFooter'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
 import { AppToolbar } from './AppToolbar'
+import { OutputActions } from './OutputActions'
 import { AppSidebar } from './Sidebar'
 import { EditorPanel } from '../editor/EditorPanel'
 import { OutputPanel, CompileStatusStrip } from '../editor/ExecutionPanel'
@@ -83,6 +90,7 @@ export function AppShell() {
 
       <main id="main-content" className="flex-1 min-w-0 flex flex-col" data-testid="app-shell">
         <AppToolbar />
+        <OutputActions />
         <div className="relative flex-1 min-h-0 px-2.5 pb-2.5">
           <ErrorBoundary>
           <PanelGroup direction="horizontal" className="h-full" id="main-horizontal">

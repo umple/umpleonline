@@ -1,9 +1,15 @@
+/**
+ * Diagram views, layout algorithms, and the display options the toolbar toggles.
+ * sessionStore and preferencesStore both read this so a view id means the same thing everywhere.
+ */
+
 import { LayoutGrid } from 'lucide-react'
 
 export type DiagramView =
   | 'class'
   | 'state'
   | 'feature'
+  | 'useCase'
   | 'structure'
   | 'erd'
   | 'instance'
@@ -169,6 +175,14 @@ export const VIEW_MODE_GROUPS: DiagramViewGroup[] = [
         diagramType: 'GvFeatureDiagram',
         legacyDiagramTypes: ['feature'],
         displayToggles: FEATURE_TOGGLES,
+      },
+      {
+        value: 'useCase',
+        label: 'Use Case',
+        longLabel: 'Use Case Diagram',
+        outputKind: 'gv',
+        diagramType: 'GvUseCaseDiagram',
+        legacyDiagramTypes: ['GvUseCase'],
       },
     ],
   },
