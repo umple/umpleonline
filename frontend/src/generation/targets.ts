@@ -93,6 +93,7 @@ export const GENERATE_TARGET_GROUPS: GenerateTargetGroup[] = [
     targets: [
       { id: 'PlainRequirementsDoc', label: 'Plain Requirements Doc', action: 'generate' },
       { id: 'featureDiagram', label: 'Feature Diagram (GraphViz SVG)', action: 'diagram', diagramView: 'feature' },
+      { id: 'useCaseDiagram', label: 'Use Case Diagram (GraphViz SVG)', action: 'diagram', diagramView: 'useCase' },
       { id: 'StructureDiagram', label: 'Structure Diagram', action: 'diagram', diagramView: 'structure' },
       { id: 'SimpleMetrics', label: 'Simple Metrics', action: 'generate' },
       { id: 'CodeAnalysis', label: 'Code Analysis', action: 'generate' },
