@@ -26,6 +26,7 @@ const VIEW_TO_EXAMPLE_CATEGORIES: Record<DiagramView, ExampleCategoryId[]> = {
   eventSequence: ['state'],
   structure: ['structure'],
   feature: ['feature'],
+  useCase: ['class'],
 }
 
 export function getDefaultViewForExampleCategory(categoryId: ExampleCategoryId): DiagramView | null {
