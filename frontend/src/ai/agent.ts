@@ -1,3 +1,8 @@
+/**
+ * Builds the Umple AI agent: its system prompt and the tool set it may call.
+ * useAgent creates one agent per chat session from the provider the user configured.
+ */
+
 import { ToolLoopAgent, stepCountIs } from 'ai'
 import type { AiProvider } from '@/stores/preferencesStore'
 import { getModel } from './provider'
@@ -16,6 +21,10 @@ You have exactly four tools: readEditorCode, editCode, replaceCode, verifyCode. 
 - Only use replaceCode when the change affects the majority of the code and targeted edits would be impractical.
 - After making changes, offer to verify correctness.
 - Always explain what you are changing and why.
+
+# Requirements
+- Treat \`req ID { ... }\` blocks that are commented out with \`//\` or \`/* */\` as inactive: never list them, select them, or generate/implement from them.
+- Only use active (non-commented) requirements when building or implementing from requirements.
 
 Be concise and direct. Focus on the Umple code.`
 

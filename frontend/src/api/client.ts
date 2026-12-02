@@ -1,3 +1,8 @@
+/**
+ * Browser client for the Go API under /api.
+ * Hooks and components call api.* instead of fetch. Task routes have their own client in taskApi.ts.
+ */
+
 import type {
   ApiTab,
   GenerationRequest,
@@ -61,8 +66,12 @@ export const api = {
     return request(`/examples/${encodeURIComponent(id)}`);
   },
 
-  resolveExample(example: string): Promise<ExampleResponse> {
-    return request(`/examples/resolve?example=${encodeURIComponent(example)}`);
+  resolveExample(example: string, signal?: AbortSignal): Promise<ExampleResponse> {
+    return request(`/examples/resolve?example=${encodeURIComponent(example)}`, { signal });
+  },
+
+  loadSource(filename: string, signal?: AbortSignal): Promise<{ code: string }> {
+    return request(`/source?filename=${encodeURIComponent(filename)}`, { signal });
   },
 
   async sync(req: {
