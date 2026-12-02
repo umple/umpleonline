@@ -21,6 +21,8 @@ This project reproduces the legacy PHP/jQuery stack with a contemporary architec
 - Backend, collab, LSP, and code-exec ports can all be remapped from the repo root `.env` when you need to run multiple local stacks side by side.
 - This repo is forward-only. We keep the same compiler capabilities, but we are not preserving the old stack's implementation details or setup flow.
 
+See [model loading and legacy-save import](docs/operations/model-loading.md) for supported URL parameters and migration instructions.
+
 ## Architecture
 
 ```
@@ -61,6 +63,13 @@ Five services, all containerized with Docker:
 ## Getting Started
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions, available commands, and contribution guidelines.
+
+## Operational status
+
+Open **Server status** in the editor footer or visit /status for compiler logs,
+software versions, process and container details, deployment metadata, usage
+counters, collaboration statistics, LSP and execution status.
+See [docs/status.md](docs/status.md) for counter definitions and Docker diagnostics.
 
 ## Bundled Examples
 
