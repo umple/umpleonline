@@ -1,4 +1,7 @@
-// Types matching the Go backend API responses
+/**
+ * TypeScript shapes for the JSON the Go API returns.
+ * The fetch client and the stores share these types so a response field has one definition.
+ */
 
 export interface GenerationRequest {
   code: string;
@@ -286,7 +289,18 @@ export interface PromoteResponse {
   newId: string;
 }
 
+export interface StatusSummary {
+  status: string;
+  compiler: { version?: string; commandsSinceStart?: number; commandsHistorical?: number };
+  visits?: number;
+  sessions?: number;
+  branch?: string;
+  commit?: string;
+  updatedAt?: string;
+}
+
 export interface StatusResponse {
+  summary?: StatusSummary;
   status: "ok" | "degraded" | string;
   generatedAt: string;
   uptimeSeconds: number;

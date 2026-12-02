@@ -1,3 +1,8 @@
+/**
+ * WebSocket server for live collaboration, one room per model.
+ * Browsers connect to /ws/collab/:room. /health and /status are plain HTTP for the diagnostics page.
+ */
+
 import http from 'node:http'
 import { WebSocketServer } from 'ws'
 import { getCollabStats, setupWSConnection } from './sync.js'
@@ -18,6 +23,9 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({
       status: 'ok',
+      nodeVersion: process.version,
+      hostname: process.env.HOSTNAME,
+      sessionDefinition: 'A room lifetime; users are connected clients; peak collaborators is per room',
       port: PORT,
       pid: process.pid,
       uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
