@@ -17,6 +17,9 @@ import { api } from "../api/client";
 const initialParams = new URLSearchParams(window.location.search);
 
 /** The URL model param read once at module load — before any React effect. */
+const initialUrlModelId = initialParams.get("model");
+const initialUrlExample = initialParams.get("example");
+const initialUrlText = initialParams.get("text");
 const initialUrlModelId = initialParams.get("model") || null;
 // Match legacy source precedence; a saved bookmark always wins.
 const initialUrlExample = initialUrlModelId
@@ -121,6 +124,60 @@ export function useModelFromURL() {
   }, []);
 
   useEffect(() => {
+    if (initialUrlText === null || initialUrlExample || initialUrlModelId) {
+      return;
+    }
+
+    setCode(initialUrlText);
+    urlModelResolved = true;
+    resolvedRef.current = true;
+
+    useSessionStore.setState((s) => ({
+      tabsVersion: s.tabsVersion + 1,
+    }));
+  }, [setCode]);
+
+  useEffect(() => {
+    if (!initialUrlExample) return;
+
+    let cancelled = false;
+
+    api
+      .resolveExample(initialUrlExample)
+      .then((res) => {
+        if (cancelled) return;
+        loadExample(res.id, res.name, res.code, res.modelId, res.setId ?? null);
+
+        if (!initialDiagramType && res.defaultCategoryId) {
+          const nextView = getDefaultViewForExampleCategory(
+            res.defaultCategoryId,
+          );
+          if (nextView) setViewMode(nextView);
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        const url = new URL(window.location.href);
+        url.searchParams.delete("example");
+        window.history.replaceState({}, "", url.toString());
+      })
+      .finally(() => {
+        if (cancelled) return;
+        urlModelResolved = true;
+        resolvedRef.current = true;
+        useSessionStore.setState((s) => ({ tabsVersion: s.tabsVersion + 1 }));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loadExample, setViewMode]);
+
+  // Load model from ?model= or sessionStorage on mount.
+  useEffect(() => {
+    if (initialUrlExample) return;
+    if (!initialModelId) return;
+
     if (!needsResolve) return;
     const abort = new AbortController();
 
