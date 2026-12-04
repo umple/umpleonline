@@ -19,6 +19,7 @@ describe('getViewForLegacyDiagramType', () => {
     expect(getViewForLegacyDiagramType('crudUI')).toBe('crud')
     expect(getViewForLegacyDiagramType('stateTables')).toBe('stateTables')
     expect(getViewForLegacyDiagramType('eventSequence')).toBe('eventSequence')
+    expect(getViewForLegacyDiagramType('GvUseCase')).toBe('useCase')
   })
 
   it('keeps the current view for diagram types without a view mode', () => {
