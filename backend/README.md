@@ -27,7 +27,7 @@ Go backend
   |
   | filesystem
   v
-/data/models, /examples, /jars
+/data/models, /data/example-cache, /examples, /jars
 ```
 
 The backend listens on `PORT`, defaulting to `3001`. In development Vite
@@ -52,6 +52,21 @@ proxies `/api/*` to it. In production the frontend nginx container proxies
 The backend uses filesystem storage by design. Model IDs map to directories
 under `MODEL_STORE_PATH`, and multi-tab models are represented as `tabs.json`
 plus one `.ump` file per tab.
+
+Examples fetched from the Umple library are cached under `EXAMPLE_CACHE_PATH`
+(default `/data/example-cache`) and served from there when the library cannot
+be reached. The cache must stay outside `MODEL_STORE_PATH`: clients choose
+model IDs, so any directory in the model store can be written through the API,
+and a shared cache could then serve user content as a curated example. If the
+two paths are the same or one contains the other, the backend logs a warning
+at startup and runs with the cache disabled. The comparison works on cleaned
+absolute paths and does not resolve symlinks.
+
+The compose files mount no volume for the cache, so it lives in the container
+filesystem and is lost when the container is recreated (for example on each
+release). Published backend images still contain the offline seed downloaded
+into `EXAMPLE_PATH` (`/examples`) at build time, so examples remain available
+without the library after a restart.
 
 ## Main API Families
 

@@ -460,6 +460,38 @@ func TestResolveManifestExampleFallsBackToSeededFile(t *testing.T) {
 	}
 }
 
+// config.Load clears the cache path when it overlaps the model store. Examples
+// must still load, and nothing may be written relative to the working directory.
+func TestResolveWithDisabledCacheUsesLibraryThenSeed(t *testing.T) {
+	workDir := t.TempDir()
+	t.Chdir(workDir)
+
+	requested := make([]string, 0, 1)
+	server := newTestLibraryServer(t, &requested, map[string]string{
+		"/BankingSystemA.ump": "class Upstream {}",
+	})
+	handler := newTestLibraryExampleHandler(t, server.URL)
+	handler.cachePath = ""
+
+	if resp := resolveExampleResponse(t, handler, "BankingSystemA"); resp.Code != "class Upstream {}" {
+		t.Fatalf("expected the library copy to be served, got %q", resp.Code)
+	}
+
+	server.Close()
+
+	if resp := resolveExampleResponse(t, handler, "BankingSystemA"); resp.Code != "class Account {}" {
+		t.Fatalf("expected the seeded example to be served, got %q", resp.Code)
+	}
+
+	entries, err := os.ReadDir(workDir)
+	if err != nil {
+		t.Fatalf("read working directory: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("expected no cache files in the working directory, found %d entries", len(entries))
+	}
+}
+
 func TestResolveManifestExampleMissingEverywhere(t *testing.T) {
 	requested := make([]string, 0, 1)
 	server := newTestLibraryServer(t, &requested, map[string]string{})
