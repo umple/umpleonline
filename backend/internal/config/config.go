@@ -32,7 +32,7 @@ func Load() *Config {
 		ModelStorePath:   getEnv("MODEL_STORE_PATH", "/data/models"),
 		ExamplePath:      getEnv("EXAMPLE_PATH", "/examples"),
 		ExampleLibrary:   getEnv("EXAMPLE_LIBRARY_URL", "https://umple.org/umpleonline/umplibrary"),
-		ExampleCachePath: getEnv("EXAMPLE_CACHE_PATH", "/data/models/examples"),
+		ExampleCachePath: getEnv("EXAMPLE_CACHE_PATH", "/data/example-cache"), // not under MODEL_STORE_PATH; see config_test.go
 		ExecutionURL:     getExecutionURL(),
 		CollabURL:        getCollabURL(),
 		LSPURL:           getLSPURL(),
