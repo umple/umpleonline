@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -83,6 +83,9 @@ afterEach(async () => {
 test("rejects parent, absolute, external and unsafe entries", () => {
   for (const href of [
     "../",
+    "..",
+    "./",
+    ".",
     "/etc/passwd.ump",
     "../escape.ump",
     "https://evil.example/Evil.ump",
@@ -92,7 +95,7 @@ test("rejects parent, absolute, external and unsafe entries", () => {
   ]) {
     expect(isLibraryEntry(href)).toBe(false);
   }
-  for (const href of ["2DShapes.ump", LONG_NAME, "extraExamples1/"]) {
+  for (const href of ["2DShapes.ump", LONG_NAME, "extraExamples1/", "ATOM.ecore.ump"]) {
     expect(isLibraryEntry(href)).toBe(true);
   }
 });
@@ -106,6 +109,16 @@ test("lists .ump examples from the root and its subdirectories", async () => {
     "extraExamples1/ATOM.ecore.ump",
     "manualexamples/BasicStateMachines1.ump",
   ]);
+});
+
+test("does not follow a listing's link to itself", async () => {
+  server?.stop(true);
+  server = Bun.serve({
+    port: 0,
+    fetch: () => new Response(listing("/", ["./", "Self.ump"])),
+  });
+
+  expect(await listExamplePaths(`http://127.0.0.1:${server.port}/`)).toEqual(["Self.ump"]);
 });
 
 test("ignores non-.ump files and the rendered diagram directories", async () => {
@@ -192,6 +205,16 @@ test("detects a curated example that was seeded empty", async () => {
     "extraExamples1/ATOM.ecore.ump",
   ]);
   await writeFile(join(outDir, "2DShapes.ump"), "");
+  await writeManifestFixture();
+
+  await expect(verifyManifestExamples(outDir)).rejects.toThrow(
+    "missing or empty curated examples: 2DShapes.ump",
+  );
+});
+
+test("does not accept a directory in place of a curated example", async () => {
+  await downloadExamples(libraryURL, outDir, ["extraExamples1/ATOM.ecore.ump"]);
+  await mkdir(join(outDir, "2DShapes.ump", "nested"), { recursive: true });
   await writeManifestFixture();
 
   await expect(verifyManifestExamples(outDir)).rejects.toThrow(

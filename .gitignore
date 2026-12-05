@@ -25,7 +25,6 @@ backend/internal/api/handlers/txl/
 data/models/
 
 # IDE
-.vscode/
 .idea/
 
 # OS
@@ -43,6 +42,5 @@ jars/*.sha256
 examples/**/*.ump
 
 # Environment
-.env
-.env.*
 !.env.example
+config.bat
