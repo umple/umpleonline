@@ -65,8 +65,11 @@ function requireValue(flag: string, value: string | undefined): string {
   return value;
 }
 
+// "." and ".." name the listing itself and its parent, never an example, and
+// following "./" would list the same directory again until the depth limit.
 export function isLibraryEntry(href: string): boolean {
-  return href !== "../" && LIBRARY_ENTRY_RE.test(href);
+  const name = href.endsWith("/") ? href.slice(0, -1) : href;
+  return name !== "." && name !== ".." && LIBRARY_ENTRY_RE.test(href);
 }
 
 async function fetchText(url: string): Promise<string> {
@@ -173,8 +176,9 @@ export async function verifyManifestExamples(outDir: string): Promise<number> {
 
   const missing: string[] = [];
   for (const sourcePath of sourcePaths) {
+    // A directory has a nonzero size, so only a nonempty regular file counts.
     const stats = await stat(join(outDir, sourcePath)).catch(() => null);
-    if (!stats?.size) {
+    if (!stats?.isFile() || stats.size === 0) {
       missing.push(sourcePath);
     }
   }
