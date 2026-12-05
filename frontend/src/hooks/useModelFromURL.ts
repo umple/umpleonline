@@ -142,41 +142,7 @@ export function useModelFromURL() {
   }, []);
 
   useEffect(() => {
-    if (!initialUrlExample) return;
-
-    let cancelled = false;
-
-    api
-      .resolveExample(initialUrlExample)
-      .then((res) => {
-        if (cancelled) return;
-        // The diagram view was already chosen from the URL on mount; the
-        // example's menu category only applies when picked from a menu.
-        loadExample(res.id, res.name, res.code, res.modelId, res.setId ?? null);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        const url = new URL(window.location.href);
-        url.searchParams.delete("example");
-        window.history.replaceState({}, "", url.toString());
-      })
-      .finally(() => {
-        if (cancelled) return;
-        urlModelResolved = true;
-        resolvedRef.current = true;
-        useSessionStore.setState((s) => ({ tabsVersion: s.tabsVersion + 1 }));
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [loadExample]);
-
-  // Load model from ?model= or sessionStorage on mount.
-  useEffect(() => {
-    if (initialUrlExample) return;
-    if (!initialModelId) return;
-
+    if (!needsResolve) return;
     const abort = new AbortController();
 
     // Detach persisted tabs and model identity before resolving an explicit link.
@@ -202,11 +168,9 @@ export function useModelFromURL() {
         } else if (initialUrlExample) {
           const res = await api.resolveExample(initialUrlExample, abort.signal);
           if (abort.signal.aborted) return;
+          // The view was chosen from the URL on mount; an example's menu
+          // category only applies when the example is picked from a menu.
           loadExample(res.id, res.name, res.code, res.modelId, res.setId ?? null);
-          if (!initialDiagramType && res.defaultCategoryId) {
-            const nextView = getDefaultViewForExampleCategory(res.defaultCategoryId);
-            if (nextView) setViewMode(nextView);
-          }
         } else if (initialText !== null || initialFilename !== null) {
           const code = initialText
             ?? (await api.loadSource(initialFilename!, abort.signal)).code;
@@ -229,7 +193,7 @@ export function useModelFromURL() {
     }
     void resolve();
     return () => abort.abort();
-  }, [loadExample, restoreTabs, setModelId, setViewMode]);
+  }, [loadExample, restoreTabs, setModelId]);
 
   // Sync modelId to URL whenever it changes — only for permanent IDs.
   useEffect(() => {

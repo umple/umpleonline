@@ -28,6 +28,19 @@ async function setup(page: Page, staleSession = false) {
 
 function editor(page: Page) { return page.getByTestId('umple-editor').locator('.cm-content').first() }
 
+// Two tabs, a saved model id and the state diagram, as a previous visit could leave.
+async function persistTwoTabStateSession(page: Page) {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('umple-session-v1', JSON.stringify({ state: {
+      modelId: 'old-bookmark', code: 'class Stale {}', activeTabId: 'old', viewMode: 'state', generateTargetId: 'stateDiagram',
+      tabs: [
+        { id: 'old', name: 'Stale.ump', code: 'class Stale {}', dirty: false, savedCode: '', undoStack: [], redoStack: [] },
+        { id: 'other', name: 'Other.ump', code: 'class StaleOther {}', dirty: false, savedCode: '', undoStack: [], redoStack: [] },
+      ],
+    }, version: 2 }))
+  })
+}
+
 test('text links replace a stale session and preserve encoded source and URL options', async ({ page }) => {
   const requests = await setup(page, true)
   const code = 'class Manual {\n  String value = "a+b%20<café>";\n}'
@@ -106,6 +119,39 @@ test('example links win over text and filename and remain until sharing', async 
   await expect(editor(page)).toContainText('class Example')
   await expect.poll(() => requests.length).toBeGreaterThan(0)
   expect(new URL(page.url()).searchParams.get('example')).toBe('AccessControl')
+})
+
+test('example links replace a stale session and open the class diagram', async ({ page }) => {
+  const requests = await setup(page)
+  await persistTwoTabStateSession(page)
+  // The example's menu category is state; a bare example link still opens the class diagram.
+  await page.route('**/api/examples/resolve?*', (route) => route.fulfill({ json: {
+    id: 'ex-state-microwave', name: 'MicrowaveOven2', code: 'class Microwave {}', setId: 'example-set-3', defaultCategoryId: 'state',
+  } }))
+  await page.goto('/?example=MicrowaveOven2')
+  await expect(editor(page)).toContainText('class Microwave')
+  await expect.poll(() => requests.some((r) => r.code === 'class Microwave {}')).toBe(true)
+  const request = requests.find((r) => r.code === 'class Microwave {}')!
+  expect(request.modelId).toBeUndefined()
+  expect(request.tabs).toEqual([{ id: 'main', name: 'MicrowaveOven2.ump', code: 'class Microwave {}' }])
+  expect(request.diagramType).toBe('GvClassDiagram')
+  expect(requests.every((r) => !r.code.includes('Stale') && r.modelId !== 'old-bookmark')).toBe(true)
+  await expect(page.getByRole('tab', { name: /Other/ })).toHaveCount(0)
+})
+
+test('a missing example link shows an error without compiling the stale session', async ({ page }) => {
+  const requests = await setup(page)
+  await persistTwoTabStateSession(page)
+  const resolved = page.waitForResponse((res) =>
+    new URL(res.url()).pathname === '/api/examples/resolve'
+    && new URL(res.url()).searchParams.get('example') === 'DoesNotExist')
+  await page.goto('/?example=DoesNotExist')
+  expect((await resolved).status()).toBe(404)
+  await expect(page.getByText('Could not load model', { exact: true })).toBeVisible()
+  await expect(editor(page)).toHaveText('')
+  // Wait beyond the compiler debounce now that loading has finished.
+  await page.waitForTimeout(1800)
+  expect(requests).toHaveLength(0)
 })
 
 test('an explicitly empty text link opens a blank model instead of fetching a file', async ({ page }) => {
