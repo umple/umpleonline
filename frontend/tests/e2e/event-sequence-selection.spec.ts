@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { expectSelectedEditorText, pasteEditorCode, seedEventSequenceSession } from './eventSequenceHelpers'
 
 test.describe.configure({ timeout: 45_000 })
 
@@ -160,22 +161,6 @@ const NESTED_START_HTML = `<h2>Class Garage state machine sm</h2>
 </table>
 `
 
-function seedSession(page: Page) {
-  return page.addInitScript(() => {
-    localStorage.setItem(
-      'umple-preferences-v1',
-      JSON.stringify({ state: { hasSeenWelcome: true, dynamicGeneration: true }, version: 4 }),
-    )
-    sessionStorage.setItem(
-      'umple-session-v1',
-      JSON.stringify({
-        state: { viewMode: 'eventSequence', generateTargetId: 'EventSequence' },
-        version: 2,
-      }),
-    )
-  })
-}
-
 async function installRoutes(page: Page, html: string) {
   await page.route('**/api/examples', (route) => route.fulfill({ json: [] }))
 
@@ -192,43 +177,11 @@ async function installRoutes(page: Page, html: string) {
   await page.route('**/api/diagram', respond)
 }
 
-/** Pastes rather than types: CodeMirror's auto-indent and bracket closing would
- *  otherwise rewrite the multi-line model as it is keyed in.
- */
-async function pasteEditorCode(page: Page, code: string) {
-  const content = page.locator('.cm-content').first()
-  await content.click()
-  await page.keyboard.press('Control+a')
-  await content.evaluate((element, text) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', text)
-    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-  }, code)
-  // Confirm the paste landed verbatim rather than being reindented or bracket-completed.
-  const probe = code.split('\n').map((line) => line.trim()).find((line) => line.includes('->'))
-  await expect(content).toContainText(probe ?? '')
-}
-
 interface EventSequenceFixture {
   model?: string
   html?: string
   /** Selector that must be present in the frame before the test clicks. */
   ready?: string
-}
-
-/** CodeMirror only mirrors its state selection into the DOM while the content is
- *  focused, and clicking inside the iframe moves focus there. Refocusing makes the
- *  selection readable without altering it, but the mirroring lands a tick later, so
- *  the read is polled.
- */
-function expectSelectedEditorText(page: Page) {
-  return expect.poll(
-    async () => {
-      await page.locator('.cm-content').first().evaluate((element) => (element as HTMLElement).focus())
-      return page.evaluate(() => window.getSelection()?.toString() ?? '')
-    },
-    { timeout: 5_000 },
-  )
 }
 
 async function openEventSequence(page: Page, fixture: EventSequenceFixture = {}) {
@@ -238,7 +191,7 @@ async function openEventSequence(page: Page, fixture: EventSequenceFixture = {})
     ready = '.event-sequence-grid',
   } = fixture
 
-  await seedSession(page)
+  await seedEventSequenceSession(page)
   await installRoutes(page, html)
   await page.goto('/')
   await expect(page.getByTestId('app-shell')).toBeVisible()
