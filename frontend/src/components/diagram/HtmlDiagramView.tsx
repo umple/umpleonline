@@ -1,3 +1,9 @@
+/**
+ * Sandboxed iframe for diagram HTML the compiler produced, such as a structure diagram.
+ * DiagramPanel uses this when the generate target's output is HTML rather than SVG or React Flow.
+ * For Event Sequence output it also bridges clicks to the editor's source selection.
+ */
+
 import { useEffect, useMemo, useRef } from 'react'
 import type { DiagramView } from '../../stores/sessionStore'
 import { useIsDark } from '../../hooks/useIsDark'

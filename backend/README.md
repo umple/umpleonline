@@ -27,7 +27,7 @@ Go backend
   |
   | filesystem
   v
-/data/models, /examples, /jars
+/data/models, /data/example-cache, /examples, /jars
 ```
 
 The backend listens on `PORT`, defaulting to `3001`. In development Vite
@@ -53,6 +53,21 @@ The backend uses filesystem storage by design. Model IDs map to directories
 under `MODEL_STORE_PATH`, and multi-tab models are represented as `tabs.json`
 plus one `.ump` file per tab.
 
+Examples fetched from the Umple library are cached under `EXAMPLE_CACHE_PATH`
+(default `/data/example-cache`) and served from there when the library cannot
+be reached. The cache must stay outside `MODEL_STORE_PATH`: clients choose
+model IDs, so any directory in the model store can be written through the API,
+and a shared cache could then serve user content as a curated example. If the
+two paths are the same or one contains the other, the backend logs a warning
+at startup and runs with the cache disabled. The comparison works on cleaned
+absolute paths and does not resolve symlinks.
+
+The compose files mount no volume for the cache, so it lives in the container
+filesystem and is lost when the container is recreated (for example on each
+release). Published backend images still contain the offline seed downloaded
+into `EXAMPLE_PATH` (`/examples`) at build time, so examples remain available
+without the library after a restart.
+
 ## Main API Families
 
 - `GET /api/health` and `GET /api/status` - service and dependency health.
@@ -64,7 +79,7 @@ plus one `.ump` file per tab.
 - `GET /api/models/{id}` and `POST /api/models/{id}/promote` - model loading
   and temporary-to-durable promotion.
 - `GET /api/examples`, `GET /api/examples/{id}`, and
-  `GET /api/examples/resolve` - bundled example catalog.
+  `GET /api/examples/resolve` - example catalog and source loading.
 - `POST /api/crud/schema` and `POST /api/crud/diagram` - CRUD model helpers.
 - `POST /api/tasks` and related task response routes - task workflows.
 - `/api/ai/*` - provider proxying for browser-origin AI calls.
@@ -102,8 +117,10 @@ This backend keeps the compiler contract but changes the architecture:
   functions embedded in compiler configuration.
 - Compiler process supervision lives in `internal/compiler.Pool`, with restart
   and per-model locking in one place.
-- Examples are served from the checked-in `examples/` snapshot instead of being
-  assembled from legacy page/menu generation at runtime.
+- Example sources are fetched from the Umple library
+  (`EXAMPLE_LIBRARY_URL`) on every request, falling back to the runtime cache
+  (`EXAMPLE_CACHE_PATH`) and then the seeded files (`EXAMPLE_PATH`), instead of
+  being assembled from legacy page/menu generation at runtime.
 - Code execution is delegated to the separate `code-exec` service instead of
   being handled inside the same PHP endpoint family.
 - Status and health are first-class JSON APIs rather than operational details
