@@ -1176,3 +1176,25 @@ class Y {}`
     expect(selected('class X {\n  isA Y;\n}\nclass Y {}', 'X->Y', 'edge')).toBe('  isA Y;')
   })
 })
+
+describe('findDiagramRange — state blocks after comments and blank lines', () => {
+  const idle = `    idle {
+      open -> closed;
+    }`
+
+  it.each([
+    ['a line comment', '    // the idle state\n'],
+    ['a block comment holding an older copy', '    /*\n    idle {}\n    */\n'],
+    ['a blank line', '\n'],
+  ])('starts the selection at the state, not at %s above it', (_, before) => {
+    const code = `class Garage {
+  sm {
+    closed {}
+${before}${idle}
+  }
+}`
+    const range = findDiagramRange(code, { name: 'Garage_sm_idle', kind: 'node' })
+    expect(range).not.toBeNull()
+    expect(code.slice(range!.from, range!.to)).toBe(idle)
+  })
+})

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { findDiagramRange } from '../../editor/diagramSelection'
 import {
   EVENT_SEQUENCE_MESSAGE_SOURCE,
   isEventSequenceMessage,
@@ -184,5 +185,45 @@ describe('toDiagramSelectDetail — transitions', () => {
     expect(toDiagramSelectDetail(transition('Oven*^*sm2*^*turnOn*^**^*warming*^*'))).toBeNull()
     expect(toDiagramSelectDetail(transition('Oven*^*sm2*^*turnOn*^*off*^**^*'))).toBeNull()
     expect(toDiagramSelectDetail(transition('*^*sm2*^*turnOn*^*off*^*warming*^*'))).toBeNull()
+  })
+})
+
+// End to end from a bridge message to the editor range, so the class diagram fix's
+// comment masking and this feature's transition matching are exercised together.
+describe('Event Sequence messages resolve to source', () => {
+  const CODE = `class Garage {
+  sm {
+    /*
+    idle {
+      open -> closed;
+    }
+    */
+    idle {
+      // open -> closed;
+      /* open -> closed; */
+      open -> closed;
+    }
+    closed {}
+  }
+}`
+
+  function selected(message: EventSequenceMessage) {
+    const detail = toDiagramSelectDetail(message)
+    expect(detail).not.toBeNull()
+    const range = findDiagramRange(CODE, detail!)
+    expect(range).not.toBeNull()
+    return CODE.slice(range!.from, range!.to)
+  }
+
+  it('selects the live state block rather than a commented-out copy', () => {
+    expect(selected(state('Class Garage state machine sm', 'idle'))).toBe(`    idle {
+      // open -> closed;
+      /* open -> closed; */
+      open -> closed;
+    }`)
+  })
+
+  it('selects the live transition rather than treating commented copies as ambiguous', () => {
+    expect(selected(transition('Garage*^*sm*^*open*^*idle*^*closed*^*'))).toBe('      open -> closed;')
   })
 })

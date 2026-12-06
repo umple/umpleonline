@@ -230,9 +230,11 @@ function findDefinitionRange(code: string, name: string): TextRange | null {
   )
   if (keywordBlock) return keywordBlock
 
+  // `[ \t]*`, not `\s*`: the match must start on the name's own line, or the selection
+  // would reach back over blank lines and the comments maskNonCode blanked out.
   const namedBlock = rangeFromPattern(
     code,
-    new RegExp(`^\\s*(?:final\\s+)?${escaped}(?=\\s*\\{)`, 'm'),
+    new RegExp(`^[ \\t]*(?:final\\s+)?${escaped}(?=\\s*\\{)`, 'm'),
   )
   if (namedBlock) return namedBlock
 
