@@ -1,4 +1,8 @@
+// Package compiler keeps TCP connections to umplesync.jar.
+// API handlers submit compile and diagram commands through Pool and do not talk to the jar directly.
 package compiler
+
+// Pool starts the jar, runs a command, and locks one model's workspace so two edits cannot interleave.
 
 import (
 	"fmt"
@@ -126,7 +130,7 @@ func (p *Pool) Log() (*CompileResult, error) {
 	}
 	defer conn.Close()
 
-	return sendCommand(conn, "-log")
+	return sendCommandWithTimeout(conn, "-log", 5*time.Second)
 }
 
 func (p *Pool) Status() StatusSnapshot {
@@ -209,7 +213,6 @@ func (p *Pool) prepareWorkDir() error {
 
 	for _, name := range []string{
 		compilerVersionFilename,
-		compilerCommandCountFilename,
 		compilerTXLDir,
 	} {
 		if err := os.RemoveAll(filepath.Join(p.workDir, name)); err != nil {

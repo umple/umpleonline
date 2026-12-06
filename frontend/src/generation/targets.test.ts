@@ -34,8 +34,9 @@ describe('APP_TOOLBAR_GENERATE_TARGET_GROUPS', () => {
       (group) => group.label === 'Special Views',
     )
 
-    expect(specialViewsGroup?.targets.slice(0, 2).map((target) => target.id)).toEqual([
+    expect(specialViewsGroup?.targets.slice(0, 3).map((target) => target.id)).toEqual([
       'featureDiagram',
+      'useCaseDiagram',
       'StructureDiagram',
     ])
   })

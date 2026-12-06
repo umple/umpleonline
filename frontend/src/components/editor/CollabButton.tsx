@@ -1,3 +1,8 @@
+/**
+ * Toolbar control that starts or joins a collaboration room and shows who else is in it.
+ * It writes the room onto collabStore. useCollab opens the socket from there.
+ */
+
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { Users, Copy, Check, LogOut } from 'lucide-react'
 import { useCollabStore } from '../../stores/collabStore'
@@ -53,7 +58,7 @@ export function CollabButton() {
     // after render — too late for the clipboard copy below.
     if (roomId) {
       const url = new URL(window.location.href)
-      url.searchParams.delete('example')
+      for (const key of ['example', 'text', 'filename']) url.searchParams.delete(key)
       url.searchParams.set('model', roomId)
       window.history.replaceState({}, '', url.toString())
     }
