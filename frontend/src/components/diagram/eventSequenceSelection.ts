@@ -1,3 +1,8 @@
+/**
+ * Translates clicks reported by the Event Sequence iframe into diagram selections.
+ * HtmlDiagramView forwards the result as `umple:diagram-select`, which EditorPanel resolves.
+ */
+
 import type { DiagramSelectDetail } from '../editor/diagramSelection'
 
 /** Marker that every bridge message from the Event Sequence iframe must carry. */
