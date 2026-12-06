@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { useSessionStore } from "../stores/sessionStore";
 import { useCollabStore } from "../stores/collabStore";
 import { useEphemeralStore } from "../stores/ephemeralStore";
-import { usePreferencesStore } from "../stores/preferencesStore";
+import { getOrCreateHistoryId } from '../stores/versionHistoryStore'
+import { usePreferencesStore } from '../stores/preferencesStore'
 import { isTemporaryModel } from "../lib/modelId";
 import { getViewForLegacyDiagramType } from "../constants/diagram";
 import { getGenerateTarget, getGenerateTargetIdForView } from "../generation/targets";
@@ -145,6 +146,10 @@ export function useModelFromURL() {
     if (!needsResolve) return;
     const abort = new AbortController();
 
+    // Preserve the startup model identity before an explicit URL resets the editor.
+    // This allows a reload of the same temporary model to reuse its history.
+    const startupState = useSessionStore.getState();
+
     // Detach persisted tabs and model identity before resolving an explicit link.
     // Compilation stays gated until the entire source has been installed.
     if (hasExplicitSource) {
@@ -157,6 +162,18 @@ export function useModelFromURL() {
         if (initialModelId) {
           const res = await api.getModel(initialModelId, abort.signal);
           if (abort.signal.aborted) return;
+
+          // Associate the loaded model with its local version history before
+          // installing its tabs. Reuse history for the same temporary model.
+          const nextHistoryId = isTemporaryModel(res.modelId)
+            ? startupState.modelId === res.modelId
+              ? startupState.historyId
+              : crypto.randomUUID()
+            : getOrCreateHistoryId(res.modelId);
+          if (useSessionStore.getState().historyId !== nextHistoryId) {
+            useSessionStore.setState({ historyId: nextHistoryId });
+          }
+
           const tabs = res.tabs?.length
             ? res.tabs
             : [{ id: "main", name: "Model.ump", code: res.code }];
