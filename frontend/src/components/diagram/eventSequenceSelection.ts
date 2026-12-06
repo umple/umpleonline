@@ -16,6 +16,15 @@ const HEADING_PATTERN = /^Class\s+(\S+)\s+state machine\s+(\S+)$/
 
 const IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
 
+/** Any frame can post to this window, so string fields are capped before they are
+ *  parsed. Compiler metadata for a real transition is a few hundred characters.
+ */
+const MAX_MESSAGE_FIELD_LENGTH = 4096
+
+function isBoundedString(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= MAX_MESSAGE_FIELD_LENGTH
+}
+
 export interface EventSequenceTransitionMessage {
   source: typeof EVENT_SEQUENCE_MESSAGE_SOURCE
   kind: 'transition'
@@ -42,11 +51,11 @@ export function isEventSequenceMessage(data: unknown): data is EventSequenceMess
   if (candidate.source !== EVENT_SEQUENCE_MESSAGE_SOURCE) return false
 
   if (candidate.kind === 'transition') {
-    return typeof candidate.transitionId === 'string'
+    return isBoundedString(candidate.transitionId)
   }
 
   if (candidate.kind === 'state') {
-    return typeof candidate.heading === 'string' && typeof candidate.dottedState === 'string'
+    return isBoundedString(candidate.heading) && isBoundedString(candidate.dottedState)
   }
 
   return false

@@ -1378,3 +1378,70 @@ ${stateA}
     expect(select(code, 'From a to idle on go')).toBe(stateBlock(line))
   })
 })
+
+describe('findDiagramRange — bounded source lookup', () => {
+  const code = `class My_Class {
+  my_sm {
+    ready_state {
+      sub_state {
+        go -> ready_state;
+      }
+    }
+  }
+}
+`
+
+  it('resolves ordinary names whose segments contain underscores', () => {
+    const range = findDiagramRange(code, { name: 'My_Class_my_sm_ready_state_sub_state', kind: 'node' })
+    expect(range).not.toBeNull()
+    expect(code.slice(range!.from, range!.to)).toBe(`      sub_state {
+        go -> ready_state;
+      }`)
+  })
+
+  it('resolves a transition leaving a state whose segments contain underscores', () => {
+    const range = findDiagramRange(code, {
+      name: 'My_Class_my_sm_ready_state_sub_state->My_Class_my_sm_ready_state',
+      kind: 'edge',
+      anchorTitle: 'From ready_state.sub_state to ready_state on go',
+    })
+    expect(range).not.toBeNull()
+    expect(code.slice(range!.from, range!.to)).toBe('        go -> ready_state;')
+  })
+
+  // An identifier with n underscores has 2^(n-1) readings. Each of these would have
+  // allocated millions of candidate paths before the lookup was bounded.
+  it('stays fast for a name with very many underscore segments', () => {
+    const name = `My_Class_my_sm_${Array.from({ length: 20 }, () => 'a').join('_')}`
+    const started = performance.now()
+    const range = findDiagramRange(code, { name, kind: 'node' })
+    expect(performance.now() - started).toBeLessThan(1000)
+    // Nothing called `a` exists, so whatever is selected cannot be a state named `a`.
+    if (range) expect(code.slice(range.from, range.to)).not.toMatch(/^\s*a\b/)
+  })
+
+  it('stays fast when many underscore readings resolve before the last segment fails', () => {
+    // Every run of \`a\` segments names something, so only the final segment fails and
+    // an unbounded search would try each of the 2^(n-1) readings in turn.
+    const everywhere = `class a {\n${'  a a_a a_a_a a_a_a_a;\n'.repeat(20)}}\n`
+    const name = `${Array.from({ length: 20 }, () => 'a').join('_')}_zzz`
+    const started = performance.now()
+    findDiagramRange(everywhere, { name, kind: 'node' })
+    findDiagramRange(everywhere, { name: `${name}->${name}`, kind: 'edge', anchorTitle: 'From a to a on go' })
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
+
+  it('ignores an oversized selection name', () => {
+    const name = `My_Class_my_sm_${'x'.repeat(100_000)}`
+    expect(findDiagramRange(code, { name, kind: 'node' })).toBeNull()
+  })
+
+  it('ignores an oversized transition tooltip', () => {
+    const range = findDiagramRange(code, {
+      name: 'My_Class_my_sm_ready_state_sub_state->My_Class_my_sm_ready_state',
+      kind: 'edge',
+      anchorTitle: `From ready_state.sub_state to ready_state on go\nGuard: [${'x'.repeat(100_000)}]`,
+    })
+    expect(range).toBeNull()
+  })
+})

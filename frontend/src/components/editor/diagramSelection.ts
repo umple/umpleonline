@@ -22,6 +22,17 @@ interface ParsedStateEdgeSelection {
   guard: string | null
 }
 
+/** Selections arrive from diagram markup, including the Event Sequence iframe's
+ *  postMessage bridge, so their size is not under this module's control. Real
+ *  identifiers and tooltips are far below these limits; anything larger is ignored.
+ */
+const MAX_SELECTION_NAME_LENGTH = 1024
+const MAX_ANCHOR_TITLE_LENGTH = 4096
+/** Underscore-derived fallback candidates grow with the square of the segment count. */
+const MAX_UNDERSCORE_SEGMENTS = 32
+/** Definition lookups one node resolution may spend trying underscore readings. */
+const MAX_NODE_PATH_LOOKUPS = 256
+
 function escapeForRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -107,7 +118,7 @@ function unique(values: string[]): string[] {
 
 function getUnderscoreCandidates(value: string): string[] {
   const parts = value.split('_').map((part) => part.trim()).filter(Boolean)
-  if (parts.length < 2) return []
+  if (parts.length < 2 || parts.length > MAX_UNDERSCORE_SEGMENTS) return []
 
   const suffixes: string[] = []
   for (let i = 0; i < parts.length; i++) {
@@ -248,57 +259,6 @@ function findDefinitionRange(code: string, name: string): TextRange | null {
   return match ? lineRangeAt(code, match.index) : null
 }
 
-function partitionUnderscoreSegments(parts: string[]): string[][] {
-  const filtered = parts.map((part) => part.trim()).filter(Boolean)
-  if (filtered.length === 0) return []
-
-  const partitions: string[][] = []
-  const seen = new Set<string>()
-
-  const walk = (index: number, current: string[]) => {
-    if (index === filtered.length) {
-      const key = current.join('\u0000')
-      if (!seen.has(key)) {
-        seen.add(key)
-        partitions.push([...current])
-      }
-      return
-    }
-
-    const part = filtered[index]
-    if (current.length === 0) {
-      walk(index + 1, [part])
-      return
-    }
-
-    current.push(part)
-    walk(index + 1, current)
-    current.pop()
-
-    const last = current[current.length - 1]
-    current[current.length - 1] = `${last}_${part}`
-    walk(index + 1, current)
-    current[current.length - 1] = last
-  }
-
-  walk(0, [])
-  return partitions
-}
-
-function getNodeLookupPaths(rawName: string): string[][] {
-  const normalized = normalizeDiagramLookupToken(rawName)
-  const underscoreParts = normalized.split('_').map((part) => part.trim()).filter(Boolean)
-  const partitions = partitionUnderscoreSegments(underscoreParts)
-    .filter((path) => path.every((segment) => !isNumericCandidate(segment)))
-  const strippedInstance = stripNumericInstanceSuffix(normalized)
-
-  if (strippedInstance !== normalized) {
-    partitions.push([strippedInstance])
-  }
-
-  return partitions
-}
-
 function findDefinitionRangeWithin(code: string, name: string, scope: TextRange): TextRange | null {
   const scopedCode = code.slice(scope.from, scope.to)
   const range = findDefinitionRange(scopedCode, name)
@@ -307,17 +267,52 @@ function findDefinitionRangeWithin(code: string, name: string, scope: TextRange)
     : null
 }
 
-function findRangeForPath(code: string, path: string[]): TextRange | null {
-  let scope: TextRange = { from: 0, to: code.length }
-  let match: TextRange | null = null
+/** Resolves an underscore-joined node id such as `Garage_sm_ss1_s2` by nesting.
+ *  Underscores both separate the path and occur inside names, so each segment is
+ *  tried from the shortest reading up, the same order an exhaustive enumeration of
+ *  readings would use. Only readings whose segments actually resolve are extended,
+ *  failures are remembered per scope, and the total lookups are capped, so an id with
+ *  many underscores cannot cost 2^(n-1) attempts.
+ */
+function findNodePathRange(code: string, parts: string[]): TextRange | null {
+  if (parts.length === 0) return null
 
-  for (const segment of path) {
-    match = findDefinitionRangeWithin(code, segment, scope)
-    if (!match) return null
-    scope = match
+  const failed = new Set<string>()
+  let budget = MAX_NODE_PATH_LOOKUPS
+
+  const search = (index: number, scope: TextRange): TextRange | null => {
+    const key = `${scope.from}:${scope.to}:${index}`
+    if (failed.has(key)) return null
+
+    let segment = ''
+    for (let end = index; end < parts.length; end++) {
+      segment = end === index ? parts[end] : `${segment}_${parts[end]}`
+      if (isNumericCandidate(segment)) continue
+      if (budget-- <= 0) return null
+
+      const match = findDefinitionRangeWithin(code, segment, scope)
+      if (!match) continue
+      if (end + 1 === parts.length) return match
+
+      const found = search(end + 1, match)
+      if (found) return found
+    }
+
+    failed.add(key)
+    return null
   }
 
-  return match
+  return search(0, { from: 0, to: code.length })
+}
+
+function findNodeRange(code: string, rawName: string): TextRange | null {
+  const normalized = normalizeDiagramLookupToken(rawName)
+  const parts = normalized.split('_').map((part) => part.trim()).filter(Boolean)
+  const range = findNodePathRange(code, parts)
+  if (range) return range
+
+  const strippedInstance = stripNumericInstanceSuffix(normalized)
+  return strippedInstance !== normalized ? findDefinitionRange(code, strippedInstance) : null
 }
 
 function parseStateEdgeSelection(detail: DiagramSelectDetail): ParsedStateEdgeSelection | null {
@@ -680,11 +675,12 @@ function findStateEdgeRange(code: string, detail: DiagramSelectDetail): TextRang
 }
 
 export function findDiagramRange(code: string, detail: DiagramSelectDetail): TextRange | null {
+  if (detail.name.length > MAX_SELECTION_NAME_LENGTH) return null
+  if ((detail.anchorTitle?.length ?? 0) > MAX_ANCHOR_TITLE_LENGTH) return null
+
   if (detail.kind === 'node') {
-    for (const path of getNodeLookupPaths(detail.name)) {
-      const range = findRangeForPath(code, path)
-      if (range) return range
-    }
+    const range = findNodeRange(code, detail.name)
+    if (range) return range
   }
 
   if (detail.kind === 'edge') {

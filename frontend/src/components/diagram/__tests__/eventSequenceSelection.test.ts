@@ -36,6 +36,13 @@ describe('isEventSequenceMessage', () => {
     expect(isEventSequenceMessage({ source: EVENT_SEQUENCE_MESSAGE_SOURCE, kind: 'state', heading: 'Class A state machine sm' })).toBe(false)
   })
 
+  it('rejects oversized fields before anything parses them', () => {
+    const huge = 'a'.repeat(100_000)
+    expect(isEventSequenceMessage(transition(`Garage*^*sm*^*ev*^*${huge}*^*b*^*`))).toBe(false)
+    expect(isEventSequenceMessage(state('Class Garage state machine sm', huge))).toBe(false)
+    expect(isEventSequenceMessage(state(`Class Garage state machine ${huge}`, 'idle'))).toBe(false)
+  })
+
   it('rejects non-objects', () => {
     expect(isEventSequenceMessage(null)).toBe(false)
     expect(isEventSequenceMessage(undefined)).toBe(false)
@@ -225,5 +232,38 @@ describe('Event Sequence messages resolve to source', () => {
 
   it('selects the live transition rather than treating commented copies as ambiguous', () => {
     expect(selected(transition('Garage*^*sm*^*open*^*idle*^*closed*^*'))).toBe('      open -> closed;')
+  })
+
+  it('resolves names whose segments contain underscores', () => {
+    const code = `class Smart_Garage {
+  door_sm {
+    fully_open {
+      start_closing -> half_way.moving_down;
+    }
+    half_way {
+      moving_down {}
+    }
+  }
+}`
+    const resolve = (message: EventSequenceMessage) => {
+      const range = findDiagramRange(code, toDiagramSelectDetail(message)!)
+      return range ? code.slice(range.from, range.to) : null
+    }
+
+    expect(resolve(state('Class Smart_Garage state machine door_sm', 'half_way.moving_down')))
+      .toBe('      moving_down {}')
+    expect(resolve(transition('Smart_Garage*^*door_sm*^*start_closing*^*fully_open*^*half_way.moving_down*^*')))
+      .toBe('      start_closing -> half_way.moving_down;')
+  })
+
+  it('answers a state path with many underscore segments without stalling', () => {
+    // Every segment is a valid identifier, so this passes the bridge's own checks.
+    const dottedState = Array.from({ length: 200 }, () => 'a_a').join('.')
+    const message = state('Class Garage state machine sm', dottedState)
+    expect(isEventSequenceMessage(message)).toBe(true)
+
+    const started = performance.now()
+    findDiagramRange(CODE, toDiagramSelectDetail(message)!)
+    expect(performance.now() - started).toBeLessThan(1000)
   })
 })
