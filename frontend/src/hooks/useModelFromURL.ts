@@ -8,10 +8,11 @@ import { toast } from "sonner";
 import { useSessionStore } from "../stores/sessionStore";
 import { useCollabStore } from "../stores/collabStore";
 import { useEphemeralStore } from "../stores/ephemeralStore";
+import { getOrCreateHistoryId } from '../stores/versionHistoryStore'
+import { usePreferencesStore } from '../stores/preferencesStore'
 import { isTemporaryModel } from "../lib/modelId";
 import { getViewForLegacyDiagramType } from "../constants/diagram";
-import { getDefaultViewForExampleCategory } from "../constants/examples";
-import { getGenerateTarget } from "../generation/targets";
+import { getGenerateTarget, getGenerateTargetIdForView } from "../generation/targets";
 import { api } from "../api/client";
 
 const initialParams = new URLSearchParams(window.location.search);
@@ -44,6 +45,22 @@ const initialReadOnly = initialParams.has("readOnly");
 
 /** ?generateDefault= param. */
 const initialGenerateDefault = initialParams.get("generateDefault");
+
+/**
+ * Resolves ?generateDefault= to a known generate target ID, case-insensitively:
+ * exact match first, then a capitalized match for IDs like "Java", "Python".
+ * Returns null when the param is absent or names no known target.
+ */
+function resolveInitialGenerateTargetId(): string | null {
+  if (!initialGenerateDefault) return null;
+  if (getGenerateTarget(initialGenerateDefault)) return initialGenerateDefault;
+  const lower = initialGenerateDefault.toLowerCase();
+  const capitalized = lower.charAt(0).toUpperCase() + lower.slice(1);
+  return getGenerateTarget(capitalized) ? capitalized : null;
+}
+
+/** The explicitly requested generate target, or null when absent/invalid. */
+const initialGenerateTargetId = resolveInitialGenerateTargetId();
 
 /**
  * Read the persisted modelId from sessionStorage (Zustand hydrates async, so
@@ -89,17 +106,32 @@ export function useModelFromURL() {
   const setModelId = useSessionStore((s) => s.setModelId);
   const restoreTabs = useSessionStore((s) => s.restoreTabs);
   const loadExample = useSessionStore((s) => s.loadExample);
-  const setViewMode = useSessionStore((s) => s.setViewMode);
   const modelId = useSessionStore((s) => s.modelId);
 
   const resolvedRef = useRef(!needsResolve);
 
   // Apply simple URL options synchronously on first mount.
   useEffect(() => {
-    // ?diagramtype=
-    if (initialDiagramType) {
-      const mapped = getViewForLegacyDiagramType(initialDiagramType);
-      if (mapped) useSessionStore.getState().setViewMode(mapped);
+    // ?diagramtype=. Like classic UmpleOnline, an ?example= without one opens
+    // the class diagram, whatever the example's menu category or the view the
+    // previous session left selected.
+    const urlView = initialDiagramType
+      ? getViewForLegacyDiagramType(initialDiagramType)
+      : initialUrlExample
+        ? "class"
+        : null;
+    if (urlView) {
+      const targetId = getGenerateTargetIdForView(urlView);
+      useSessionStore.getState().setViewMode(urlView);
+      if (targetId) useSessionStore.getState().setGenerateTargetId(targetId);
+    }
+
+    // Class diagram types carry the Traits option, as in legacy UmpleOnline.
+    if (initialDiagramType && urlView === "class") {
+      const showTraits = initialDiagramType === "GvClassTrait";
+      if (usePreferencesStore.getState().showTraits !== showTraits) {
+        usePreferencesStore.getState().toggleDisplayPref("showTraits");
+      }
     }
 
     // ?readOnly
@@ -107,19 +139,9 @@ export function useModelFromURL() {
       useEphemeralStore.getState().setReadOnly(true);
     }
 
-    // ?generateDefault=
-    if (initialGenerateDefault) {
-      // Case-insensitive lookup: try exact match first, then lowercase match.
-      if (getGenerateTarget(initialGenerateDefault)) {
-        useSessionStore.getState().setGenerateTargetId(initialGenerateDefault);
-      } else {
-        const lower = initialGenerateDefault.toLowerCase();
-        // Capitalize first letter to match target IDs like "Java", "Python".
-        const capitalized = lower.charAt(0).toUpperCase() + lower.slice(1);
-        if (getGenerateTarget(capitalized)) {
-          useSessionStore.getState().setGenerateTargetId(capitalized);
-        }
-      }
+    // ?generateDefault= — applied last so it outranks ?diagramtype='s target.
+    if (initialGenerateTargetId) {
+      useSessionStore.getState().setGenerateTargetId(initialGenerateTargetId);
     }
   }, []);
 
@@ -181,6 +203,10 @@ export function useModelFromURL() {
     if (!needsResolve) return;
     const abort = new AbortController();
 
+    // Preserve the startup model identity before an explicit URL resets the editor.
+    // This allows a reload of the same temporary model to reuse its history.
+    const startupState = useSessionStore.getState();
+
     // Detach persisted tabs and model identity before resolving an explicit link.
     // Compilation stays gated until the entire source has been installed.
     if (hasExplicitSource) {
@@ -193,6 +219,18 @@ export function useModelFromURL() {
         if (initialModelId) {
           const res = await api.getModel(initialModelId, abort.signal);
           if (abort.signal.aborted) return;
+
+          // Associate the loaded model with its local version history before
+          // installing its tabs. Reuse history for the same temporary model.
+          const nextHistoryId = isTemporaryModel(res.modelId)
+            ? startupState.modelId === res.modelId
+              ? startupState.historyId
+              : crypto.randomUUID()
+            : getOrCreateHistoryId(res.modelId);
+          if (useSessionStore.getState().historyId !== nextHistoryId) {
+            useSessionStore.setState({ historyId: nextHistoryId });
+          }
+
           const tabs = res.tabs?.length
             ? res.tabs
             : [{ id: "main", name: "Model.ump", code: res.code }];
@@ -204,11 +242,9 @@ export function useModelFromURL() {
         } else if (initialUrlExample) {
           const res = await api.resolveExample(initialUrlExample, abort.signal);
           if (abort.signal.aborted) return;
+          // The view was chosen from the URL on mount; an example's menu
+          // category only applies when the example is picked from a menu.
           loadExample(res.id, res.name, res.code, res.modelId, res.setId ?? null);
-          if (!initialDiagramType && res.defaultCategoryId) {
-            const nextView = getDefaultViewForExampleCategory(res.defaultCategoryId);
-            if (nextView) setViewMode(nextView);
-          }
         } else if (initialText !== null || initialFilename !== null) {
           const code = initialText
             ?? (await api.loadSource(initialFilename!, abort.signal)).code;
@@ -231,7 +267,7 @@ export function useModelFromURL() {
     }
     void resolve();
     return () => abort.abort();
-  }, [loadExample, restoreTabs, setModelId, setViewMode]);
+  }, [loadExample, restoreTabs, setModelId]);
 
   // Sync modelId to URL whenever it changes — only for permanent IDs.
   useEffect(() => {

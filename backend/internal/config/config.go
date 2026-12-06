@@ -4,37 +4,79 @@ package config
 
 import (
 	"fmt"
+	"log"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
 
 type Config struct {
-	Port           int
-	UmpleSyncJar   string
-	UmplePort      int
-	ModelStorePath string
-	ExamplePath    string
-	ExecutionURL   string
-	CollabURL      string
-	LSPURL         string
-	TaskStorePath  string
-	AllowedOrigins []string
+	Port             int
+	UmpleSyncJar     string
+	UmplePort        int
+	ModelStorePath   string
+	ExamplePath      string
+	ExampleLibrary   string
+	ExampleCachePath string
+	ExecutionURL     string
+	CollabURL        string
+	LSPURL           string
+	TaskStorePath    string
+	AllowedOrigins   []string
 }
 
 func Load() *Config {
-	return &Config{
-		Port:           getEnvInt("PORT", 3001),
-		UmpleSyncJar:   getEnv("UMPLE_SYNC_JAR", "/jars/umplesync.jar"),
-		UmplePort:      getEnvInt("UMPLE_PORT", 5555),
-		ModelStorePath: getEnv("MODEL_STORE_PATH", "/data/models"),
-		ExamplePath:    getEnv("EXAMPLE_PATH", "/examples"),
-		ExecutionURL:   getExecutionURL(),
-		CollabURL:      getCollabURL(),
-		LSPURL:         getLSPURL(),
-		TaskStorePath:  getEnv("TASK_STORE_PATH", "/data/models/tasks"),
-		AllowedOrigins: getOrigins("ALLOWED_ORIGINS", []string{"http://localhost:3100"}),
+	cfg := &Config{
+		Port:             getEnvInt("PORT", 3001),
+		UmpleSyncJar:     getEnv("UMPLE_SYNC_JAR", "/jars/umplesync.jar"),
+		UmplePort:        getEnvInt("UMPLE_PORT", 5555),
+		ModelStorePath:   getEnv("MODEL_STORE_PATH", "/data/models"),
+		ExamplePath:      getEnv("EXAMPLE_PATH", "/examples"),
+		ExampleLibrary:   getEnv("EXAMPLE_LIBRARY_URL", "https://umple.org/umpleonline/umplibrary"),
+		ExampleCachePath: getEnv("EXAMPLE_CACHE_PATH", "/data/example-cache"),
+		ExecutionURL:     getExecutionURL(),
+		CollabURL:        getCollabURL(),
+		LSPURL:           getLSPURL(),
+		TaskStorePath:    getEnv("TASK_STORE_PATH", "/data/models/tasks"),
+		AllowedOrigins:   getOrigins("ALLOWED_ORIGINS", []string{"http://localhost:3100"}),
 	}
+
+	// Clients choose model IDs, so anything under MODEL_STORE_PATH can be
+	// written by any user. A cache sharing that tree could be overwritten and
+	// then served to everyone as a curated example, so it is turned off instead;
+	// examples still load from the library and the bundled seed.
+	if pathsOverlap(cfg.ModelStorePath, cfg.ExampleCachePath) {
+		log.Printf("EXAMPLE_CACHE_PATH %q overlaps MODEL_STORE_PATH %q; example cache disabled", cfg.ExampleCachePath, cfg.ModelStorePath)
+		cfg.ExampleCachePath = ""
+	}
+
+	return cfg
+}
+
+// pathsOverlap reports whether two directories are the same or one contains
+// the other. Paths are compared by component after cleaning, so /data/models
+// and /data/models-cache are separate. Symlinks are not resolved.
+func pathsOverlap(a, b string) bool {
+	return pathWithin(a, b) || pathWithin(b, a)
+}
+
+// pathWithin reports whether child is parent or lies below it.
+func pathWithin(parent, child string) bool {
+	parentAbs, err := filepath.Abs(parent)
+	if err != nil {
+		return true // cannot tell, so assume the worst
+	}
+	childAbs, err := filepath.Abs(child)
+	if err != nil {
+		return true
+	}
+
+	rel, err := filepath.Rel(parentAbs, childAbs)
+	if err != nil {
+		return false // e.g. different Windows volumes
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func getExecutionURL() string {
