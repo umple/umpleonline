@@ -326,12 +326,12 @@ function parseStateEdgeSelection(detail: DiagramSelectDetail): ParsedStateEdgeSe
   const [sourceRawId = '', targetRawId = ''] = detail.name.split('->')
   if (!sourceRawId || !targetRawId) return null
 
-  const lines = detail.anchorTitle
-    .split(/[\r\n]+/)
-    .map(normalizeWhitespace)
-    .filter(Boolean)
+  const lines = detail.anchorTitle.split(/[\r\n]+/).map((line) => line.trim()).filter(Boolean)
 
-  const firstLine = lines[0] ?? ''
+  // The description line carries only state names and the trigger, so its spacing is
+  // free to normalize. The guard line is left alone: whitespace inside its string and
+  // character literals is significant, and the comparison drops only what is not.
+  const firstLine = normalizeWhitespace(lines[0] ?? '')
   const match = firstLine.match(/^From\s+(.+?)\s+to\s+(.+?)\s+(.+)$/)
   if (!match) return null
 
@@ -346,7 +346,7 @@ function parseStateEdgeSelection(detail: DiagramSelectDetail): ParsedStateEdgeSe
     targetRawId,
     targetLabel: match[2].trim(),
     trigger,
-    guard: guardLine ? normalizeWhitespace(guardLine.slice('Guard:'.length)) : null,
+    guard: guardLine ? guardLine.slice('Guard:'.length).trim() || null : null,
   }
 }
 
@@ -530,12 +530,47 @@ function guardMatchesCandidate(candidate: string, guard: string): boolean {
   const candidateGuard = extractCandidateGuard(candidate)
   if (candidateGuard === null) return false
 
-  if (normalizeWhitespace(candidateGuard) === normalizeWhitespace(guard)) return true
-
-  // Umple reprints guard expressions, so compare again with the spacing that cannot
-  // change meaning removed. String literals keep their contents, so `"a b"` still
-  // differs from `"ab"`.
+  // Umple reprints guard expressions, so compare with the spacing that cannot change
+  // meaning removed. Literals keep their contents byte for byte, so `"a  b"` differs
+  // from both `"a b"` and `"ab"`.
   return stripInsignificantWhitespace(candidateGuard) === stripInsignificantWhitespace(guard)
+}
+
+/** The state the transition actually names, as a dotted path with spacing removed, or
+ *  null when it has none. Only the live code after the transition's own arrow counts:
+ *  an arrow inside event arguments, the guard, an action body, a string or a comment is
+ *  not the transition's. The action may follow the arrow (`-> / { ... } s;`, possibly
+ *  in several languages), so the destination is the path that ends the statement.
+ */
+function extractCandidateDestination(candidate: string): string | null {
+  let parenDepth = 0
+  let bracketDepth = 0
+  let arrowEnd = -1
+  let tail = ''
+
+  scanCode(candidate, 0, ({ index, char, depth }) => {
+    if (arrowEnd === -1) {
+      if (depth > 0) return
+      if (char === '(') parenDepth++
+      else if (char === ')' && parenDepth > 0) parenDepth--
+      else if (char === '[') bracketDepth++
+      else if (char === ']' && bracketDepth > 0) bracketDepth--
+      else if (char === '-' && candidate[index + 1] === '>' && parenDepth === 0 && bracketDepth === 0) {
+        arrowEnd = index + 2
+      }
+      return
+    }
+
+    if (index < arrowEnd || depth > 0) return
+    if (char === ';') return false
+    // An action body stands in for whitespace, so `Java {..}Php {..}s` keeps its
+    // tokens apart and only the trailing `s` reads as the destination.
+    tail += char === '{' ? ' ' : char
+  })
+
+  if (arrowEnd === -1) return null
+  const match = /([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*$/.exec(tail)
+  return match ? match[1].replace(/\s+/g, '') : null
 }
 
 function transitionMatchesCandidate(
@@ -545,10 +580,7 @@ function transitionMatchesCandidate(
 ): boolean {
   if (!triggerMatchesCandidate(candidate, transition.trigger)) return false
 
-  // `\s*` rather than `[ \t]*` so a destination on its own line still matches; the
-  // pattern stays bounded by `->` and `;`.
-  const destinationPattern = new RegExp(`->\\s*${escapeForRegex(destination)}\\s*;`)
-  if (!destinationPattern.test(candidate)) return false
+  if (extractCandidateDestination(candidate) !== destination) return false
 
   if (transition.guard && !guardMatchesCandidate(candidate, transition.guard)) return false
 

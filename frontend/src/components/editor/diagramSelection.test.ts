@@ -1198,3 +1198,183 @@ ${before}${idle}
     expect(code.slice(range!.from, range!.to)).toBe(idle)
   })
 })
+
+describe('findDiagramRange — guard literals keep their whitespace', () => {
+  // Both guards survive Umple's reprinting byte for byte inside the literal, so the
+  // tooltip names exactly one of them.
+  const spaced = `class Lit {
+  name;
+  sm {
+    a {
+      go [name == "a  b"] -> b;
+      go [name == "a b"] -> b;
+    }
+    b {
+    }
+  }
+}
+`
+
+  it('tells apart guards whose literals differ only by inner spacing', () => {
+    const double = findDiagramRange(spaced, {
+      name: 'Lit_sm_a->Lit_sm_b',
+      kind: 'edge',
+      anchorTitle: 'From a to b on go\nGuard: [name == "a  b"]',
+    })
+    expect(double).not.toBeNull()
+    expect(spaced.slice(double!.from, double!.to)).toBe('      go [name == "a  b"] -> b;')
+
+    const single = findDiagramRange(spaced, {
+      name: 'Lit_sm_a->Lit_sm_b',
+      kind: 'edge',
+      anchorTitle: 'From a to b on go\nGuard: [name == "a b"]',
+    })
+    expect(single).not.toBeNull()
+    expect(spaced.slice(single!.from, single!.to)).toBe('      go [name == "a b"] -> b;')
+  })
+
+  it('does not let a stale guard select a transition whose literal is spaced differently', () => {
+    const current = `class Lit {
+  name;
+  sm {
+    a {
+      go [name == "a b"] -> b;
+    }
+    b {
+    }
+  }
+}
+`
+    const range = findDiagramRange(current, {
+      name: 'Lit_sm_a->Lit_sm_b',
+      kind: 'edge',
+      anchorTitle: 'From a to b on go\nGuard: [name == "a  b"]',
+    })
+
+    // The transition the metadata names no longer exists, so only the state is claimed.
+    expect(range).not.toBeNull()
+    expect(current.slice(range!.from, range!.to)).toBe(`    a {
+      go [name == "a b"] -> b;
+    }`)
+  })
+
+  it('still tolerates spacing differences outside the literal', () => {
+    const range = findDiagramRange(spaced, {
+      name: 'Lit_sm_a->Lit_sm_b',
+      kind: 'edge',
+      anchorTitle: 'From a to b on go\nGuard:   [ name  ==  "a  b" ]  ',
+    })
+    expect(range).not.toBeNull()
+    expect(spaced.slice(range!.from, range!.to)).toBe('      go [name == "a  b"] -> b;')
+  })
+
+  it('keeps a character literal whitespace intact', () => {
+    const chars = `class Ch {
+  Character c;
+  sm {
+    a {
+      go [c == ' '] -> b;
+      go [c == '  '] -> b;
+    }
+    b {
+    }
+  }
+}
+`
+    const range = findDiagramRange(chars, {
+      name: 'Ch_sm_a->Ch_sm_b',
+      kind: 'edge',
+      anchorTitle: "From a to b on go\nGuard: [c == ' ']",
+    })
+    expect(range).not.toBeNull()
+    expect(chars.slice(range!.from, range!.to)).toBe("      go [c == ' '] -> b;")
+  })
+})
+
+describe('findDiagramRange — destinations are read from the transition itself', () => {
+  function select(code: string, anchorTitle: string, name = 'Dest_sm_a->Dest_sm_idle') {
+    const range = findDiagramRange(code, { name, kind: 'edge', anchorTitle })
+    return range ? code.slice(range.from, range.to) : null
+  }
+
+  /** The fallback when no transition fits: the source state's own block. */
+  function stateBlock(stateA: string) {
+    return `    a {\n${stateA}\n    }`
+  }
+
+  function model(stateA: string) {
+    return `class Dest {
+  sm {
+    a {
+${stateA}
+    }
+    b {
+    }
+    idle {
+    }
+  }
+}
+`
+  }
+
+  it('ignores the old destination quoted inside a transition action', () => {
+    const line = '      go / { System.out.println("-> idle;"); } -> b;'
+    const code = model(line)
+    expect(select(code, 'From a to idle on go')).toBe(stateBlock(line))
+  })
+
+  it('ignores the old destination inside a comment within the transition', () => {
+    const line = '      go /* -> idle; */ -> b;'
+    const code = model(line)
+    expect(select(code, 'From a to idle on go')).toBe(stateBlock(line))
+  })
+
+  it('ignores an arrow inside the action body', () => {
+    const line = '      go / { ptr->idle; } -> b;'
+    const code = model(line)
+    expect(select(code, 'From a to idle on go')).toBe(stateBlock(line))
+  })
+
+  it('ignores the old destination quoted inside the guard', () => {
+    const line = '      go [s == "-> idle;"] -> b;'
+    const code = model(line)
+    expect(select(code, 'From a to idle on go')).toBe(stateBlock(line))
+  })
+
+  it('picks the real destination over one that only quotes it', () => {
+    const code = model([
+      '      go / { System.out.println("-> idle;"); } -> b;',
+      '      go -> idle;',
+    ].join('\n'))
+    expect(select(code, 'From a to idle on go')).toBe('      go -> idle;')
+    expect(select(code, 'From a to b on go', 'Dest_sm_a->Dest_sm_b'))
+      .toBe('      go / { System.out.println("-> idle;"); } -> b;')
+  })
+
+  it('accepts an action placed after the arrow', () => {
+    const code = model('      go -> / { count++; } idle;')
+    expect(select(code, 'From a to idle on go')).toBe('      go -> / { count++; } idle;')
+  })
+
+  it('accepts a multi-language action placed after the arrow', () => {
+    const code = model('      go -> / Java { count++; }Php { $count++; }idle;')
+    expect(select(code, 'From a to idle on go'))
+      .toBe('      go -> / Java { count++; }Php { $count++; }idle;')
+  })
+
+  it('accepts a destination written on the following line', () => {
+    const code = model('      go ->\n        idle;')
+    expect(select(code, 'From a to idle on go')).toBe('      go ->\n        idle;')
+  })
+
+  it('accepts a guard written after the event and before an automatic arrow', () => {
+    const code = model('      [n > 1] -> idle;')
+    expect(select(code, 'From a to idle automatically\nGuard: [n > 1]')).toBe('      [n > 1] -> idle;')
+  })
+
+  it('does not accept a destination that merely starts with the expected one', () => {
+    const line = '      go -> idleNot;'
+    const code = model(line)
+    expect(select(code, 'From a to idle on go')).toBe(stateBlock(line))
+  })
+})
