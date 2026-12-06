@@ -1,9 +1,15 @@
+/**
+ * Diagram views, layout algorithms, and the display options the toolbar toggles.
+ * sessionStore and preferencesStore both read this so a view id means the same thing everywhere.
+ */
+
 import { LayoutGrid } from 'lucide-react'
 
 export type DiagramView =
   | 'class'
   | 'state'
   | 'feature'
+  | 'useCase'
   | 'structure'
   | 'erd'
   | 'instance'
@@ -110,7 +116,7 @@ export const VIEW_MODE_GROUPS: DiagramViewGroup[] = [
         longLabel: 'Class Diagram',
         outputKind: 'gv',
         diagramType: 'GvClassDiagram',
-        legacyDiagramTypes: ['GvClass', 'class'],
+        legacyDiagramTypes: ['GvClass', 'class', 'GvClassTrait'],
         displayToggles: CLASS_TOGGLES,
       },
       {
@@ -119,13 +125,14 @@ export const VIEW_MODE_GROUPS: DiagramViewGroup[] = [
         longLabel: 'Entity Relationship Diagram',
         outputKind: 'gv',
         diagramType: 'GvEntityRelationshipDiagram',
-        legacyDiagramTypes: ['erd'],
+        legacyDiagramTypes: ['erd', 'GvEntityRelationshipDiagram'],
       },
       {
         value: 'crud',
         label: 'CRUD UI',
         longLabel: 'CRUD UI',
         outputKind: 'component',
+        legacyDiagramTypes: ['crudUI'],
       },
     ],
   },
@@ -138,7 +145,7 @@ export const VIEW_MODE_GROUPS: DiagramViewGroup[] = [
         longLabel: 'State Machine Diagram',
         outputKind: 'gv',
         diagramType: 'GvStateDiagram',
-        legacyDiagramTypes: ['state'],
+        legacyDiagramTypes: ['state', 'GvState'],
         displayToggles: STATE_TOGGLES,
       },
       {
@@ -147,6 +154,7 @@ export const VIEW_MODE_GROUPS: DiagramViewGroup[] = [
         longLabel: 'State Tables Diagram',
         outputKind: 'html',
         diagramType: 'StateTables',
+        legacyDiagramTypes: ['stateTables'],
       },
     ],
   },
@@ -159,7 +167,7 @@ export const VIEW_MODE_GROUPS: DiagramViewGroup[] = [
         longLabel: 'Composite Structure Diagram',
         outputKind: 'html',
         diagramType: 'StructureDiagram',
-        legacyDiagramTypes: ['structure'],
+        legacyDiagramTypes: ['structure', 'structureDiagram'],
       },
       {
         value: 'feature',
@@ -167,8 +175,16 @@ export const VIEW_MODE_GROUPS: DiagramViewGroup[] = [
         longLabel: 'Feature Diagram',
         outputKind: 'gv',
         diagramType: 'GvFeatureDiagram',
-        legacyDiagramTypes: ['feature'],
+        legacyDiagramTypes: ['feature', 'GvFeature'],
         displayToggles: FEATURE_TOGGLES,
+      },
+      {
+        value: 'useCase',
+        label: 'Use Case',
+        longLabel: 'Use Case Diagram',
+        outputKind: 'gv',
+        diagramType: 'GvUseCaseDiagram',
+        legacyDiagramTypes: ['GvUseCase'],
       },
     ],
   },
@@ -181,6 +197,7 @@ export const VIEW_MODE_GROUPS: DiagramViewGroup[] = [
         longLabel: 'Instance Diagram',
         outputKind: 'gv',
         diagramType: 'InstanceDiagram',
+        legacyDiagramTypes: ['instanceDiagram'],
       },
       {
         value: 'eventSequence',
@@ -188,6 +205,7 @@ export const VIEW_MODE_GROUPS: DiagramViewGroup[] = [
         longLabel: 'Event Sequence Diagram',
         outputKind: 'html',
         diagramType: 'EventSequence',
+        legacyDiagramTypes: ['eventSequence'],
       },
     ],
   },

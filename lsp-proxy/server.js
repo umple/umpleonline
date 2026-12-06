@@ -1,3 +1,8 @@
+/**
+ * One umple-lsp-server process per editor WebSocket.
+ * The CodeMirror client in frontend/src/codemirror/lsp.ts connects here. /status reports the proxy to the diagnostics page.
+ */
+
 "use strict";
 
 const { WebSocketServer } = require("ws");
@@ -136,6 +141,8 @@ const server = http.createServer((req, res) => {
       status: "ok",
       port: LSP_PORT,
       pid: process.pid,
+      nodeVersion: process.version,
+      hostname: process.env.HOSTNAME,
       uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
       command: LSP_COMMAND,
       baseDir: UMP_BASE_DIR,
