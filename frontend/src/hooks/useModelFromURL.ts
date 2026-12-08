@@ -142,6 +142,8 @@ export function useModelFromURL() {
     }
   }, []);
 
+
+  // Load model from ?model= or sessionStorage on mount.
   useEffect(() => {
     if (!needsResolve) return;
     const abort = new AbortController();
