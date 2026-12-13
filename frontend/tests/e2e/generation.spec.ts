@@ -65,7 +65,11 @@ async function chooseToolbarGenerateTarget(page: Page, query: string, label: str
   await page.getByText(label, { exact: true }).click()
 }
 
-async function installGenerationRoutes(page: Page, requests: GenerationRequest[]) {
+async function installGenerationRoutes(
+  page: Page,
+  requests: GenerationRequest[],
+  diagramSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>',
+) {
   await page.route('**/api/examples', async (route) => {
     await route.fulfill({ json: [] })
   })
@@ -187,11 +191,39 @@ async function installGenerationRoutes(page: Page, requests: GenerationRequest[]
       json: {
         modelId: 'playwright-model',
         result: JSON.stringify(classModel),
-        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>',
+        svg: diagramSvg,
       },
     })
   })
 }
+
+test('fits a GraphViz diagram sized in points after zooming', async ({ page }) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900pt" height="1100pt" viewBox="0 0 900 1100">
+    <g class="graph"><rect x="0" y="0" width="900" height="1100"/></g>
+  </svg>`
+  await addPreferencesInitScript(page)
+  await installGenerationRoutes(page, [], svg)
+  await page.goto('/?diagramtype=GvClass')
+  await setEditorCode(page, 'class Invoice { number; }')
+
+  const canvas = page.getByRole('application', { name: /^SVG diagram canvas/ })
+  const diagram = canvas.locator('svg[width="900pt"]')
+  await expect(diagram).toBeVisible()
+  await canvas.getByRole('button', { name: 'Zoom in' }).click()
+  await canvas.getByRole('button', { name: 'Fit to view' }).click()
+
+  const overflow = await diagram.evaluate((svg) => {
+    const viewport = svg.closest('[role="application"]')!.getBoundingClientRect()
+    const drawing = svg.getBoundingClientRect()
+    return Math.max(
+      viewport.left - drawing.left,
+      viewport.top - drawing.top,
+      drawing.right - viewport.right,
+      drawing.bottom - viewport.bottom,
+    )
+  })
+  expect(overflow).toBeLessThanOrEqual(0)
+})
 
 async function installDiagramRoutes(page: Page, requests: GenerationRequest[]) {
   await page.route('**/api/diagram', async (route) => {
