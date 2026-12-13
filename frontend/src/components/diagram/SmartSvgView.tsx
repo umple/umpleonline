@@ -382,9 +382,11 @@ const SmartSvgViewInner = ({ svg, viewMode }: SmartSvgViewProps) => {
     const container = containerRef.current
     if (!container) { setTransform(RESET); return }
 
-    const bbox = contentRef.current?.querySelector('svg')?.getBBox()
-    const contentW = bbox?.width ?? svgDims?.width
-    const contentH = bbox?.height ?? svgDims?.height
+    // Use layout pixels before the zoom transform. GraphViz's getBBox()
+    // reports SVG user units, which can differ from the CSS viewport size.
+    const diagram = contentRef.current?.querySelector('svg')
+    const contentW = diagram?.clientWidth || svgDims?.width
+    const contentH = diagram?.clientHeight || svgDims?.height
     if (!contentW || !contentH) { setTransform(RESET); return }
 
     const { width: cw, height: ch } = container.getBoundingClientRect()
