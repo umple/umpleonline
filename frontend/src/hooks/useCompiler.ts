@@ -24,6 +24,7 @@ import {
   hasTransientClassDiagramFilters,
 } from '../lib/classDiagramFilters'
 import { getCompileSourceSnapshot } from '../lib/compileSource'
+import { awardAchievement } from '../gamification/achievementService'
 import { useEffectiveDynamicGeneration } from '../lib/effectiveDynamicGeneration'
 
 /** Diagram-only messages that are transient (not real compilation errors).
@@ -215,10 +216,11 @@ export async function generateAndRefresh(
           )
         }
       }
-      if (success) {
-        markDiagramFresh(target.id, sourceSnapshot)
-      }
-    } else {
+     if (success) {
+       markDiagramFresh(target.id, sourceSnapshot)
+       awardAchievement('first-model')
+}
+   } else {
       const requestLanguage = resolveGenerateRequestLanguage(target, viewMode)
       const hasInlineGeneratedPayload = Boolean(
         res.generatedOutput ||
@@ -252,6 +254,7 @@ export async function generateAndRefresh(
         } else {
           clearGenerationError()
           success = true
+          awardAchievement('code-generator')
         }
       } else {
         const msg = `Generation API returned no generated output for ${requestLanguage}.`
