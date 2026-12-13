@@ -6,11 +6,11 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
-
 	"github.com/umple/umpleonline/backend/internal/compiler"
 	"github.com/umple/umpleonline/backend/internal/execution"
 	"github.com/umple/umpleonline/backend/internal/model"
+	"net/http"
+	"path/filepath"
 )
 
 type ExecuteHandler struct {
@@ -98,7 +98,8 @@ func (h *ExecuteHandler) Execute(w http.ResponseWriter, r *http.Request) {
 
 	// Proxy to the code-exec service with the model directory path.
 	// code-exec handles compile errors itself (checks for main class file).
-	execResult, err := h.proxy.Execute(dir, compileResult.Errors, req.Language)
+	containerDir := filepath.Join("/data/models", filepath.Base(dir))
+	execResult, err := h.proxy.Execute(containerDir, compileResult.Errors, req.Language)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, fmt.Sprintf("execution failed: %v", err))
 		return

@@ -32,9 +32,12 @@ import {
   Search,
   Shield,
   Sparkles,
+  Trophy,
 } from "lucide-react";
 import { Combobox, type ComboboxGroup } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
+import { useAchievementStore } from "../../stores/achievementStore";
+import { ACHIEVEMENTS } from "../../gamification/achievementDefinitions";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -86,6 +89,10 @@ const toolbarAcknowledgements = [
 ] as const;
 
 export function AppToolbar() {
+  const earnedAchievements = useAchievementStore(
+    (state) => state.earnedAchievements,
+  );
+  const earnedCount = earnedAchievements.length;
   const { regenerate, regenerating } = useRegenerate();
   const openCommandPalette = useEphemeralStore((s) => s.openCommandPalette);
   const generatingOutput = useEphemeralStore((s) => s.generatingOutput);
@@ -561,7 +568,88 @@ export function AppToolbar() {
               ariaLabel="Generate"
             />
           </span>
+          
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className={cn(
+                  toolbarBtn,
+                  "h-8 rounded-lg border border-border/70 bg-surface-0 px-2.5 shadow-sm",
+                )}
+                aria-label="Achievements"
+              >
+                <Trophy className="size-3.5" />
+                <span>Achievements</span>
+                <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px]">
+                  {earnedCount}/{ACHIEVEMENTS.length}
+                </span>
+              </button>
+            </PopoverTrigger>
 
+            <PopoverContent align="center" className="w-80 p-0">
+              <PopoverHeader className="border-b border-border px-3 py-2.5">
+                <PopoverTitle className="text-sm">
+                  Achievements
+                </PopoverTitle>
+                <PopoverDescription className="text-xs">
+                  Track your progress in UmpleOnline.
+                </PopoverDescription>
+              </PopoverHeader>
+
+              <div className="space-y-3 p-3">
+                <div className="flex justify-between text-xs">
+                  <span className="text-ink-muted">Overall progress</span>
+                  <span className="font-medium">
+                    {earnedCount} of {ACHIEVEMENTS.length} unlocked
+                  </span>
+                </div>
+
+                <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+                  <div
+                    className="h-full rounded-full bg-status-success transition-all"
+                    style={{
+                      width: `${(earnedCount / ACHIEVEMENTS.length) * 100}%`,
+                    }}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  {ACHIEVEMENTS.map((achievement) => {
+                    const earned = earnedAchievements.includes(achievement.id);
+
+                    return (
+                      <div
+                        key={achievement.id}
+                        className={cn(
+                          "flex items-start gap-3 rounded-lg border p-2.5",
+                          earned
+                            ? "border-status-success/40 bg-status-success/5"
+                            : "border-border bg-surface-1/40 opacity-70",
+                        )}
+                      >
+                        <span className="text-xl">
+                          {earned ? achievement.icon : "🔒"}
+                        </span>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-semibold">
+                            {achievement.title}
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-ink-muted">
+                            {achievement.description}
+                          </p>
+                          <span className="mt-1 inline-block text-[10px] font-medium">
+                            {earned ? "Unlocked" : "Locked"}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
           <Popover>
             <Tip content="Umple AI" side="bottom">
               <PopoverTrigger asChild>
