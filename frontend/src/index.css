@@ -542,11 +542,9 @@ body {
   }
 }
 /* Keep Sonner notification containers from blocking application controls */
-section[aria-label^="Notifications"] {
-  pointer-events: none !important;
-}
-
 /* Preserve interaction with individual notifications */
-section[aria-label^="Notifications"] [data-sonner-toast] {
-  pointer-events: auto !important;
+/* Notifications must never intercept application interactions */
+section[aria-label^="Notifications"],
+section[aria-label^="Notifications"] * {
+  pointer-events: none !important;
 }
