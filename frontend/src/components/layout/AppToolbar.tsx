@@ -37,6 +37,7 @@ import {
 import { Combobox, type ComboboxGroup } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { useAchievementStore } from "../../stores/achievementStore";
+import { useEvidenceStore } from "../../stores/evidenceStore";
 import { ACHIEVEMENTS } from "../../gamification/achievementDefinitions";
 import {
   DropdownMenu,
@@ -93,6 +94,7 @@ export function AppToolbar() {
     (state) => state.earnedAchievements,
   );
   const earnedCount = earnedAchievements.length;
+  const evidenceRecords = useEvidenceStore((state) => state.records);
   const { regenerate, regenerating } = useRegenerate();
   const openCommandPalette = useEphemeralStore((s) => s.openCommandPalette);
   const generatingOutput = useEphemeralStore((s) => s.generatingOutput);
@@ -601,7 +603,7 @@ export function AppToolbar() {
                 <div className="flex justify-between text-xs">
                   <span className="text-ink-muted">Overall progress</span>
                   <span className="font-medium">
-                    {earnedCount} of {ACHIEVEMENTS.length} unlocked
+                    {earnedCount} of {ACHIEVEMENTS.length} unlocked · {evidenceRecords.length} evidence records
                   </span>
                 </div>
 
@@ -614,9 +616,24 @@ export function AppToolbar() {
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="max-h-[55vh] overflow-y-auto overflow-x-hidden pr-2 space-y-3">
                   {ACHIEVEMENTS.map((achievement) => {
                     const earned = earnedAchievements.includes(achievement.id);
+                      const activity =
+                        achievement.id === "test-creator" ? "test" :
+                        achievement.id === "requirement-reviewer" ? "requirement" :
+                        achievement.id === "bug-hunter" ? "bug" : null;
+                      const achievementEvidence = activity
+                        ? evidenceRecords.filter((record) => record.activity === activity)
+                        : [];
+                      const criteria =
+                        achievement.id === "test-creator"
+                          ? "Create and pass a test case."
+                          : achievement.id === "requirement-reviewer"
+                            ? "Complete a review with a linked model element and review notes."
+                            : achievement.id === "bug-hunter"
+                              ? "Document a reproducible bug and mark it Verified."
+                              : achievement.description;
 
                     return (
                       <div
@@ -641,6 +658,42 @@ export function AppToolbar() {
                           </p>
                           <span className="mt-1 inline-block text-[10px] font-medium">
                             {earned ? "Unlocked" : "Locked"}
+                            {!earned && (
+                              <p className="mt-1 text-[10px] text-ink-faint">
+                                To unlock: {criteria}
+                              </p>
+                            )}
+                            {earned && activity && (
+                              <div className="mt-2 space-y-2 border-t border-border/70 pt-2">
+                                <p className="text-[10px] font-semibold text-ink-muted">
+                                  SUPPORTING EVIDENCE ({achievementEvidence.length})
+                                </p>
+                                {achievementEvidence.length === 0 ? (
+                                  <p className="text-[10px] text-ink-faint">
+                                    No evidence record available.
+                                  </p>
+                                ) : (
+                                  achievementEvidence.slice(-3).reverse().map((record) => (
+                                    <div key={record.id} className="rounded-md bg-surface-2/60 p-2">
+                                      <p className="text-[10px] text-ink-muted">
+                                        {new Date(record.timestamp).toLocaleString()}
+                                      </p>
+                                      <p className="mt-1 text-[10px] text-ink">
+                                        Model: {record.modelId || "Not assigned"}
+                                      </p>
+                                      <p className="mt-1 break-all text-[10px] text-ink-faint">
+                                        Reference: {record.referenceId}
+                                      </p>
+                                      {Object.entries(record.details).slice(0, 4).map(([key, value]) => (
+                                        <p key={key} className="mt-1 line-clamp-2 break-words text-[10px] text-ink-muted">
+                                          {key}: {value}
+                                        </p>
+                                      ))}
+                                    </div>
+                                  ))
+                                )}
+                              </div>
+                            )}
                           </span>
                         </div>
                       </div>

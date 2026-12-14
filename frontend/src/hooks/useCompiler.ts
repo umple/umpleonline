@@ -2,7 +2,7 @@
  * Debounced generation while the user edits.
  * After a pause it calls the backend and refreshes the diagram or generated code. The Generate menu uses generateAndRefresh directly.
  */
-
+import { evaluateModelAchievements } from '../gamification/achievementService'
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { selectClassFilterKey, useSessionStore, type DiagramView } from '../stores/sessionStore'
@@ -217,8 +217,12 @@ export async function generateAndRefresh(
         }
       }
      if (success) {
+       console.log('[Achievement] Diagram generation succeeded')
+       console.log('[Achievement] Source:', sourceSnapshot.activeCode)
+
        markDiagramFresh(target.id, sourceSnapshot)
        awardAchievement('first-model')
+       evaluateModelAchievements(sourceSnapshot.code)
 }
    } else {
       const requestLanguage = resolveGenerateRequestLanguage(target, viewMode)
