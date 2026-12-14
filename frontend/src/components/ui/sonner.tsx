@@ -14,7 +14,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
-      className="toaster group"
+      className="toaster group pointer-events-none"
       position="top-center"
       closeButton
       icons={{
@@ -26,7 +26,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       toastOptions={{
         classNames: {
-          toast: 'border shadow-lg text-sm',
+          toast: 'pointer-events-auto border shadow-lg text-sm',
           closeButton: 'bg-surface-0 border-border text-ink-muted hover:text-ink',
           info: 'bg-surface-0 text-ink border-border',
           warning: 'bg-surface-0 text-ink border-status-warning/40 [&>[data-icon]]:text-status-warning',
