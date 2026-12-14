@@ -541,4 +541,12 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+/* Keep Sonner notification containers from blocking application controls */
+section[aria-label^="Notifications"] {
+  pointer-events: none !important;
+}
 
+/* Preserve interaction with individual notifications */
+section[aria-label^="Notifications"] [data-sonner-toast] {
+  pointer-events: auto !important;
+}
