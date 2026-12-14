@@ -218,7 +218,7 @@ export async function generateAndRefresh(
       }
      if (success) {
        console.log('[Achievement] Diagram generation succeeded')
-       console.log('[Achievement] Source:', sourceSnapshot.activeCode)
+       console.log('[Achievement] Source:', sourceSnapshot.code)
 
        markDiagramFresh(target.id, sourceSnapshot)
        awardAchievement('first-model')
