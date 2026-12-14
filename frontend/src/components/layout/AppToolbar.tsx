@@ -2,7 +2,10 @@
  * The top menu bar.
  * Holds examples, generate, execute, AI, tasks, search, and the links that used to live in the sidebar.
  */
-
+import {
+  exportEvidenceJSON,
+  exportEvidenceCSV,
+} from '../../gamification/evidenceReport'
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEphemeralStore } from "../../stores/ephemeralStore";
 import { useSessionStore } from "../../stores/sessionStore";
@@ -606,7 +609,21 @@ export function AppToolbar() {
                     {earnedCount} of {ACHIEVEMENTS.length} unlocked · {evidenceRecords.length} evidence records
                   </span>
                 </div>
+             <div className="flex gap-2 py-2">
+               <button
+                  onClick={exportEvidenceJSON}
+                  className="rounded-md border px-3 py-2 text-xs hover:bg-muted"
+               >
+                 Export JSON
+               </button>
 
+               <button
+                 onClick={exportEvidenceCSV}
+                 className="rounded-md border px-3 py-2 text-xs hover:bg-muted"
+               >
+                 Export CSV
+               </button>
+             </div>
                 <div className="h-2 overflow-hidden rounded-full bg-surface-2">
                   <div
                     className="h-full rounded-full bg-status-success transition-all"
