@@ -541,4 +541,10 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
-
+/* Keep Sonner notification containers from blocking application controls */
+/* Preserve interaction with individual notifications */
+/* Notifications must never intercept application interactions */
+section[aria-label^="Notifications"],
+section[aria-label^="Notifications"] * {
+  pointer-events: none !important;
+}
