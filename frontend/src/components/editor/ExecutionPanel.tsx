@@ -12,6 +12,9 @@ import { ChevronDown, Check, AlertTriangle, X, XCircle, Sparkles, Loader2, Copy,
 import { Tip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { resolveIssueTab } from './issueNavigation'
+import { TestCreator } from './TestCreator'
+import { RequirementReviewer } from './RequirementReviewer'
+import { BugHunter } from './BugHunter'
 
 /** Animated checkmark that draws itself on mount */
 function AnimatedCheck({ className }: { className?: string }) {
@@ -306,6 +309,7 @@ export function OutputPanel() {
   const isAiConfigured = useIsAiConfigured()
   const hasIssues = errorCount > 0 || warningCount > 0
   const [copied, setCopied] = useState(false)
+  const [activeTab, setActiveTab] = useState<'output' | 'tests' | 'requirements' | 'bugs'>('output')
   const executionSections = useMemo(() => parseExecutionSections(executionOutput), [executionOutput])
 
   const hasContent = !!(executionOutput || executionErrors)
@@ -330,10 +334,45 @@ export function OutputPanel() {
       {/* Header */}
       <div className="flex h-[38px] shrink-0 items-center justify-between border-b border-border px-3">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-ink-muted flex items-center gap-1.5">
-            Output
-            {executing && <Loader2 className="size-3 animate-spin text-brand" />}
-          </span>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setActiveTab('output')}
+              className={cn(
+                "rounded px-2 py-1 text-xs font-semibold transition-colors",
+                activeTab === 'output' ? "bg-surface-2 text-ink" : "text-ink-muted hover:text-ink"
+              )}
+            >
+              Output
+              {executing && <Loader2 className="ml-1 inline size-3 animate-spin text-brand" />}
+            </button>
+            <button
+              onClick={() => setActiveTab('tests')}
+              className={cn(
+                "rounded px-2 py-1 text-xs font-semibold transition-colors",
+                activeTab === 'tests' ? "bg-surface-2 text-ink" : "text-ink-muted hover:text-ink"
+              )}
+            >
+              Tests
+            </button>
+            <button
+              onClick={() => setActiveTab('bugs')}
+              className={cn(
+                "rounded px-2 py-1 text-xs font-semibold transition-colors",
+                activeTab === 'bugs' ? "bg-surface-2 text-ink" : "text-ink-muted hover:text-ink"
+              )}
+            >
+              Bug Hunter
+            </button>
+            <button
+              onClick={() => setActiveTab('requirements')}
+              className={cn(
+                "rounded px-2 py-1 text-xs font-semibold transition-colors",
+                activeTab === 'requirements' ? "bg-surface-2 text-ink" : "text-ink-muted hover:text-ink"
+              )}
+            >
+              Requirements
+            </button>
+          </div>
           <Badges />
           {isAiConfigured && hasIssues && (
             <button
@@ -370,7 +409,8 @@ export function OutputPanel() {
         </div>
       </div>
 
-      {/* Output area */}
+      {/* Output / Tests area */}
+      {activeTab === 'output' ? (
       <div
         ref={outputRef}
         role="log"
@@ -425,6 +465,13 @@ export function OutputPanel() {
           </div>
         )}
       </div>
+      ) : activeTab === 'tests' ? (
+        <TestCreator />
+      ) : activeTab === 'requirements' ? (
+        <RequirementReviewer />
+      ) : (
+        <BugHunter />
+      )}
     </div>
   )
 }

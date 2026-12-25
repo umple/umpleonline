@@ -2,7 +2,7 @@
  * Debounced generation while the user edits.
  * After a pause it calls the backend and refreshes the diagram or generated code. The Generate menu uses generateAndRefresh directly.
  */
-
+import { evaluateModelAchievements } from '../gamification/achievementService'
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { selectClassFilterKey, useSessionStore, type DiagramView } from '../stores/sessionStore'
@@ -24,6 +24,7 @@ import {
   hasTransientClassDiagramFilters,
 } from '../lib/classDiagramFilters'
 import { getCompileSourceSnapshot } from '../lib/compileSource'
+import { awardAchievement } from '../gamification/achievementService'
 import { useEffectiveDynamicGeneration } from '../lib/effectiveDynamicGeneration'
 
 /** Diagram-only messages that are transient (not real compilation errors).
@@ -215,10 +216,15 @@ export async function generateAndRefresh(
           )
         }
       }
-      if (success) {
-        markDiagramFresh(target.id, sourceSnapshot)
-      }
-    } else {
+     if (success) {
+       console.log('[Achievement] Diagram generation succeeded')
+       console.log('[Achievement] Source:', sourceSnapshot.code)
+
+       markDiagramFresh(target.id, sourceSnapshot)
+       awardAchievement('first-model')
+       evaluateModelAchievements(sourceSnapshot.code)
+}
+   } else {
       const requestLanguage = resolveGenerateRequestLanguage(target, viewMode)
       const hasInlineGeneratedPayload = Boolean(
         res.generatedOutput ||
@@ -252,6 +258,7 @@ export async function generateAndRefresh(
         } else {
           clearGenerationError()
           success = true
+          awardAchievement('code-generator')
         }
       } else {
         const msg = `Generation API returned no generated output for ${requestLanguage}.`

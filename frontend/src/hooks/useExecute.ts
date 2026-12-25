@@ -11,7 +11,7 @@ import { api } from '../api/client'
 import { generateAndRefresh } from './useCompiler'
 import { getCompileSourceSnapshot } from '../lib/compileSource'
 import { getGenerateTarget } from '../generation/targets'
-
+import { awardAchievement } from '../gamification/achievementService'
 /** Sends code to the backend execute endpoint (code-exec service). */
 export function useExecute() {
   const runningRef = useRef(false)
@@ -32,6 +32,9 @@ export function useExecute() {
     const language = languageOverride || (target?.executable ? target.id : 'Java')
     try {
       const result = await api.execute({ code, language, activeTabId, tabs, modelId: modelId ?? undefined })
+      if (!result.errors) {
+        awardAchievement('execution-explorer')
+      }
       if (result.modelId && !useSessionStore.getState().modelId) {
         useSessionStore.getState().setModelId(result.modelId)
       }
